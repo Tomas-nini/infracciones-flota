@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Infracciones de flota</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230071E3'/%3E%3Cpath d='M16 8v10m0 5v.5' stroke='white' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="barra">
+  <div class="barra-in">
+    <h1>Infracciones</h1>
+    <span id="sync" class="sync" role="status"></span>
+    <button id="btn-actualizar" class="btn btn-suave">Actualizar</button>
+    <button id="btn-nueva" class="btn btn-primario">Nueva infracción</button>
+  </div>
+</header>
+
+<p id="demo" class="aviso-demo" hidden>Modo demostración con datos inventados. Para usar tu planilla, completá <code>API_URL</code> en <code>config.js</code>.</p>
+
+<main id="app" hidden>
+  <section id="kpis" class="kpis" aria-label="Resumen"></section>
+  <section class="filtros" aria-label="Filtros">
+    <input id="f-texto" type="search" placeholder="Buscar patente, acta, conductor o municipio" aria-label="Buscar">
+    <select id="f-estado" aria-label="Estado"></select>
+    <select id="f-patente" aria-label="Patente"></select>
+    <select id="f-urgencia" aria-label="Urgencia"></select>
+    <label class="interruptor"><input id="f-historial" type="checkbox"><span></span>Ver historial</label>
+  </section>
+  <section id="lista" class="lista" aria-label="Infracciones"></section>
+</main>
+
+<section id="acceso" class="acceso" hidden>
+  <form id="form-acceso" class="tarjeta">
+    <h2>Panel de infracciones</h2>
+    <p>Ingresá la clave de acceso. Está en la planilla, en el menú Flota IA.</p>
+    <label for="clave">Clave de acceso</label>
+    <input id="clave" type="password" autocomplete="current-password" required>
+    <p id="acceso-error" class="error" role="alert"></p>
+    <button class="btn btn-primario">Entrar</button>
+  </form>
+</section>
+
+<div id="velo" class="velo" hidden></div>
+<aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="d-titulo" tabindex="-1" inert></aside>
+
+<dialog id="nueva" class="modal" aria-labelledby="n-titulo"></dialog>
+
+<datalist id="dl-patentes"></datalist>
+<datalist id="dl-choferes"></datalist>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script src="demo.js"></script>
+<script src="api.js"></script>
+</body>
+</html>
