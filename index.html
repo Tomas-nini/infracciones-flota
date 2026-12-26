@@ -5,49 +5,77 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<title>Infracciones de flota</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230071E3'/%3E%3Cpath d='M16 8v10m0 5v.5' stroke='white' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>Monitor de Infracciones · Flota</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1d1f'/%3E%3Cpath d='M16 8v10m0 5v.5' stroke='white' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="barra">
-  <div class="barra-in">
-    <h1>Infracciones</h1>
-    <span id="sync" class="sync" role="status"></span>
-    <button id="btn-actualizar" class="btn btn-suave">Actualizar</button>
-    <button id="btn-nueva" class="btn btn-primario">Nueva infracción</button>
+<header class="topbar">
+  <div class="topbar__inner">
+    <div class="brand">
+      <div class="brand__mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+      </div>
+      <div>
+        <h1 class="brand__title">Monitor de Infracciones</h1>
+        <p class="brand__subtitle">Gestión de Flota Pesada · Bases La Plata y Moreno</p>
+      </div>
+    </div>
+    <div class="topbar__actions" id="acciones" hidden>
+      <span id="sync" class="sync-time" role="status"></span>
+      <button class="btn btn--ghost btn--sm" id="btn-actualizar">Actualizar</button>
+      <button class="btn btn--ghost btn--sm" id="btn-repetidas">Buscar repetidas</button>
+      <button class="btn btn--ghost btn--sm" id="btn-importar">Importar portales</button>
+      <button class="btn btn--primary btn--sm" id="btn-nueva">Cargar PDF</button>
+    </div>
   </div>
 </header>
 
-<p id="demo" class="aviso-demo" hidden>Modo demostración con datos inventados. Para usar tu planilla, completá <code>API_URL</code> en <code>config.js</code>.</p>
+<main id="app" class="container" hidden>
+  <section id="kpis" class="kpi-grid" aria-label="Indicadores principales"></section>
 
-<main id="app" hidden>
-  <section id="kpis" class="kpis" aria-label="Resumen"></section>
-  <section class="filtros" aria-label="Filtros">
-    <input id="f-texto" type="search" placeholder="Buscar patente, acta, conductor o municipio" aria-label="Buscar">
-    <select id="f-estado" aria-label="Estado"></select>
-    <select id="f-patente" aria-label="Patente"></select>
-    <select id="f-urgencia" aria-label="Urgencia"></select>
-    <label class="interruptor"><input id="f-historial" type="checkbox"><span></span>Ver historial</label>
+  <section class="section-block table-card" aria-label="Infracciones">
+    <div class="table-toolbar">
+      <div class="toolbar-top">
+        <div class="segmented" id="vistas" role="group" aria-label="Actas por vencimiento"></div>
+        <div class="segmented" id="bases" role="group" aria-label="Base operativa"></div>
+      </div>
+      <div class="toolbar-filters">
+        <div class="search-field">
+          <svg class="search-field__icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input id="f-texto" type="search" class="input" placeholder="Buscar por patente, acta, conductor o motivo" aria-label="Buscar" autocomplete="off">
+        </div>
+        <select id="f-municipio" class="select" aria-label="Jurisdicción"></select>
+        <select id="f-pago" class="select" aria-label="Situación de pago"></select>
+        <select id="f-estado" class="select" aria-label="Estado"></select>
+        <button class="btn btn--ghost btn--sm" id="btn-limpiar">Limpiar</button>
+      </div>
+    </div>
+    <div id="resumen" class="resumen"></div>
+    <div id="lista" class="table-wrap"></div>
   </section>
-  <section id="lista" class="lista" aria-label="Infracciones"></section>
+
+  <section id="portales" class="section-block" aria-labelledby="t-portales"></section>
 </main>
 
 <section id="acceso" class="acceso" hidden>
   <form id="form-acceso" class="tarjeta">
-    <h2>Panel de infracciones</h2>
+    <h2>Monitor de Infracciones</h2>
     <p>Ingresá la clave de acceso. Está en la planilla, en el menú Flota IA.</p>
     <label for="clave">Clave de acceso</label>
-    <input id="clave" type="password" autocomplete="current-password" required>
+    <input id="clave" class="input" type="password" autocomplete="current-password" required>
     <p id="acceso-error" class="error" role="alert"></p>
-    <button class="btn btn-primario">Entrar</button>
+    <button class="btn btn--primary btn--full">Entrar</button>
   </form>
 </section>
 
-<div id="velo" class="velo" hidden></div>
+<div id="velo" class="backdrop" hidden></div>
 <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="d-titulo" tabindex="-1" inert></aside>
-
-<dialog id="nueva" class="modal" aria-labelledby="n-titulo"></dialog>
+<dialog id="nueva" class="hoja" aria-labelledby="n-titulo"></dialog>
+<dialog id="control" class="hoja hoja-chica" aria-labelledby="c-titulo"></dialog>
 
 <datalist id="dl-patentes"></datalist>
 <datalist id="dl-choferes"></datalist>
@@ -55,7 +83,6 @@
 
 <script src="config.js"></script>
 <script src="app.js"></script>
-<script src="demo.js"></script>
 <script src="api.js"></script>
 </body>
 </html>

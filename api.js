@@ -9,7 +9,6 @@
   };
 
   async function llamar(accion, datos = {}) {
-    if (!App.config.API_URL) return App.demo(accion, datos);
     let r;
     try {
       // Sin cabeceras propias: text/plain evita el preflight, que Apps Script no admite.

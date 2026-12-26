@@ -1,0 +1,33 @@
+# Monitor de infracciones de flota
+
+Una sola app para las infracciones que llegan en PDF y las que se consultan por patente en los portales oficiales.
+
+- **Panel:** GitHub Pages, en la raíz de este repositorio.
+- **API:** Google Apps Script, en `apps-script/`.
+- **Datos:** Google Sheets. Los PDF quedan en Google Drive.
+- **Consulta por patente:** el programa flota-multas, que corre en la computadora porque algunos portales piden un CAPTCHA que valida una persona.
+
+El repositorio es público: acá va solo código. Patentes, actas, importes y claves no se suben nunca.
+
+## Uso
+- **Por pagar** muestra las actas que no vencieron, de la más próxima a la más lejana. Las demás están en **Vencidas**, **Sin vencimiento** y **Pagadas y anuladas**.
+- **Cargar PDF** lee el acta con IA. Si ya está cargada, no crea otra: le agrega el PDF y los datos que falten.
+- **Buscar repetidas** revisa todas las actas. Al unir dos, la que sale queda copiada en la hoja `REPETIDAS`.
+- **Importar portales** carga `web/data/demo_data.json` de flota-multas. El programa también lo sube solo al terminar cada consulta.
+
+## Reglas
+- **Misma acta:** igual patente e igual número, sin importar guiones, ceros iniciales ni el `-00` final de Provincia. También se compara el número de causa. Con números de menos de 7 cifras tiene que coincidir el municipio.
+- **Al importar:** el importe y el vencimiento los manda el portal. El estado, el conductor, las observaciones y el PDF no se tocan. Las pagadas y anuladas conservan sus importes.
+- **A pagar hoy:** el importe con descuento hasta el día del vencimiento inclusive; después, el total.
+- **Provincia** informa cuándo generó el acta, no cuándo fue la infracción. Esa fecha queda en `nota_portal`.
+
+## Actualizar el código
+1. Pegá en Apps Script los archivos de `apps-script/`.
+2. Si cambiaron las columnas, en la planilla: **🚛 Flota IA > Preparar planilla**. Agrega lo que falta y no borra datos.
+3. **Implementar > Administrar implementaciones > editar > Nueva versión**. Así la URL de `config.js` no cambia.
+4. Subí el panel a `main`: GitHub Pages lo publica solo.
+
+## Claves
+- `GEMINI_API_KEY` y `ACCESS_KEY` viven en las propiedades del script.
+- La clave de acceso se ve en **🚛 Flota IA > Ver clave de acceso**. Si se filtra, cambiala en ese mismo menú.
+- En el nivel gratuito de Gemini, Google puede usar lo que se le envía, y los PDF suelen traer nombres y DNI.

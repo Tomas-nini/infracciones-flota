@@ -1,0 +1,323 @@
+/**
+ * Infracciones de flota: API REST y utilidades.
+ *
+ * Script Properties:
+ *   GEMINI_API_KEY   la cargás vos (Configuración del proyecto > Propiedades)
+ *   ROOT_FOLDER_ID   la crea setupSpreadsheet si falta
+ *   ACCESS_KEY       la crea setupSpreadsheet si falta (clave del panel web)
+ *   SPREADSHEET_ID   la crea setupSpreadsheet
+ *   MAESTRO_ID       la guarda el menú al traer flota y conductores
+ *   GEMINI_FALLBACK  opcional: "no" desactiva el segundo modelo
+ */
+
+/* ───────────── API ───────────── */
+
+/** GET solo informa que el servicio está activo. No devuelve datos. */
+function doGet() {
+  return json_({ ok: true, datos: { servicio: 'infracciones-flota', activo: true } });
+}
+
+/**
+ * POST { clave, accion, datos }.
+ * El frontend lo envía como text/plain: así el navegador no hace el preflight
+ * OPTIONS, que Apps Script no puede responder.
+ */
+function doPost(e) {
+  try {
+    var pedido = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var clave = prop_('ACCESS_KEY');
+    if (!clave) throw error_('SIN_CONFIGURAR', 'Falta ejecutar setupSpreadsheet en Apps Script.');
+    if (String(pedido.clave || '') !== clave) throw error_('NO_AUTORIZADO', 'Clave de acceso incorrecta.');
+
+    var acciones = {
+      listar: accionListar_,
+      extraer: accionExtraer_,
+      crear: accionCrear_,
+      actualizar: accionActualizar_,
+      adjuntarPdf: accionAdjuntarPdf_,
+      sugerirConductor: accionSugerirConductor_,
+      importar: accionImportar_,
+      unir: accionUnir_
+    };
+    if (!Object.prototype.hasOwnProperty.call(acciones, pedido.accion)) {
+      throw error_('ACCION_INVALIDA', 'Acción desconocida.');
+    }
+    return json_({ ok: true, datos: acciones[pedido.accion](pedido.datos || {}) });
+  } catch (err) {
+    if (!err.codigo) console.error(err.stack || err);
+    return json_({
+      ok: false,
+      codigo: err.codigo || 'ERROR',
+      error: err.message || 'Error inesperado',
+      detalle: err.detalle || null
+    });
+  }
+}
+
+/**
+ * Las filas viajan como listas de valores para que miles de actas pesen poco.
+ * Si el panel ya tiene esta versión, no se vuelven a mandar.
+ */
+function accionListar_(d) {
+  completarFilasManuales_();
+  var filas = leer_('INFRACCIONES').filter(function (r) { return r.id; });
+  var resto = {
+    flota: leer_('FLOTA').filter(function (f) { return f.patente; }).map(sinFila_),
+    // DNI y teléfono no salen de la planilla.
+    choferes: leer_('CHOFERES').filter(function (c) { return c.nombre_completo; })
+      .map(function (c) { return { nombre_completo: c.nombre_completo, estado: c.estado }; }),
+    portales: leer_('PORTALES').filter(function (p) { return p.portal; }).map(sinFila_)
+  };
+  var cols = HOJAS.INFRACCIONES;
+  resto.columnas = cols;
+  resto.filas = filas.map(function (r) { return cols.map(function (c) { return r[c]; }); });
+  var version = Utilities.base64Encode(Utilities.computeDigest(
+    Utilities.DigestAlgorithm.MD5, JSON.stringify(resto), Utilities.Charset.UTF_8));
+  if (d.version === version) return { version: version, sin_cambios: true };
+  resto.version = version;
+  if (!('version' in d)) resto.infracciones = filas.map(publica_); // panel anterior, hasta que se recargue
+  return resto;
+}
+
+function sinFila_(o) { delete o._fila; return o; }
+
+/** Lee el PDF con IA. No graba nada: el usuario revisa antes. */
+function accionExtraer_(d) {
+  validarPdf_(d.pdf_base64);
+  var x = extraerDePdf_(d.pdf_base64);
+  var camion = buscar_(leer_('FLOTA'), 'patente', x.patente);
+  x.interno = camion ? camion.interno : '';
+  x.patente_en_flota = !!camion;
+
+  var choferes = leer_('CHOFERES');
+  var enActa = x.conductor ? buscarEnPadron_(x.conductor, choferes) : null;
+  if (enActa) {
+    x.conductor = enActa;
+    x.conductor_confianza = 'alta';
+  } else {
+    if (x.conductor) {
+      x.notas_extraccion = unir_(x.notas_extraccion,
+        'El acta nombra a "' + x.conductor + '", que no figura en CHOFERES.');
+    }
+    var regla = conductorPorReglas_(x, leer_('ASIGNACIONES'), camion, choferes);
+    x.conductor = regla ? regla.conductor : '';
+    x.conductor_confianza = regla ? regla.confianza : '';
+  }
+  x.duplicado = duplicado_(leer_('INFRACCIONES'), x);
+  return x;
+}
+
+function accionCrear_(d) {
+  var r = d.infraccion || {};
+  var fila = {
+    id: /^INF-[A-Z0-9]{8,16}$/.test(r.id || '') ? r.id : nuevoId_(),
+    patente: patente_(r.patente),
+    interno: texto_(r.interno),
+    conductor: texto_(r.conductor),
+    conductor_confianza: r.conductor ? enLista_(r.conductor_confianza, CONFIANZAS, 'manual') : '',
+    municipio: texto_(r.municipio),
+    numero_acta: texto_(r.numero_acta),
+    fecha_infraccion: fecha_(r.fecha_infraccion),
+    hora_infraccion: hora_(r.hora_infraccion),
+    lugar: texto_(r.lugar),
+    motivo: texto_(r.motivo),
+    fecha_vencimiento: fecha_(r.fecha_vencimiento),
+    importe_voluntario: importe_(r.importe_voluntario),
+    importe_total: importe_(r.importe_total),
+    estado: enLista_(r.estado, ESTADOS, 'Pendiente'),
+    pdf_url: '',
+    pdf_drive_id: '',
+    origen_carga: r.origen_carga === 'IA-PDF' ? 'IA-PDF' : 'Manual',
+    observaciones: texto_(r.observaciones),
+    fecha_carga: ahora_()
+  };
+  if (!fila.patente) throw error_('DATOS', 'La patente es obligatoria.');
+  if (d.pdf_base64) validarPdf_(d.pdf_base64);
+
+  return conBloqueo_(function () {
+    var existentes = leer_('INFRACCIONES');
+    // Un reintento del mismo pedido no genera otra fila.
+    var previa = buscar_(existentes, 'id', fila.id);
+    if (previa) return publica_(previa);
+
+    var dup = duplicado_(existentes, fila);
+    if (dup) throw error_('DUPLICADO', 'Ya hay una infracción con esa acta y patente.', dup);
+    var camion = buscar_(leer_('FLOTA'), 'patente', fila.patente);
+    if (camion) {
+      fila.interno = fila.interno || camion.interno;
+      fila.base = camion.base;
+    }
+    var archivo = null;
+    if (d.pdf_base64) {
+      archivo = guardarPdf_(fila, d.pdf_base64);
+      fila.pdf_url = archivo.getUrl();
+      fila.pdf_drive_id = archivo.getId();
+    }
+    try {
+      agregar_('INFRACCIONES', fila);
+    } catch (err) {
+      if (archivo) archivo.setTrashed(true); // no dejar un PDF sin fila
+      throw err;
+    }
+    return publica_(fila);
+  });
+}
+
+function accionActualizar_(d) {
+  var c = {};
+  EDITABLES.forEach(function (k) {
+    if (d.cambios && Object.prototype.hasOwnProperty.call(d.cambios, k)) c[k] = d.cambios[k];
+  });
+  if (!Object.keys(c).length) throw error_('DATOS', 'No hay cambios para guardar.');
+  if ('estado' in c && ESTADOS.indexOf(c.estado) < 0) throw error_('DATOS', 'Estado inválido.');
+  if ('fecha_vencimiento' in c) {
+    var f = fecha_(c.fecha_vencimiento);
+    if (c.fecha_vencimiento && !f) throw error_('DATOS', 'Fecha de vencimiento inválida.');
+    c.fecha_vencimiento = f;
+  }
+  COL_IMPORTE.forEach(function (k) { if (k in c) c[k] = importe_(c[k]); });
+  if ('conductor' in c) {
+    c.conductor = texto_(c.conductor);
+    c.conductor_confianza = c.conductor ? enLista_(c.conductor_confianza, CONFIANZAS, 'manual') : '';
+  } else {
+    delete c.conductor_confianza;
+  }
+  if ('observaciones' in c) c.observaciones = texto_(c.observaciones);
+
+  return conBloqueo_(function () {
+    if (!actualizar_('INFRACCIONES', d.id, c)) {
+      throw error_('NO_EXISTE', 'Esa infracción ya no está en la planilla.');
+    }
+    return publica_(buscar_(leer_('INFRACCIONES'), 'id', d.id));
+  });
+}
+
+/** Agrega el PDF a una infracción que ya estaba sin archivo y completa lo que le falte. */
+function accionAdjuntarPdf_(d) {
+  validarPdf_(d.pdf_base64);
+  return conBloqueo_(function () {
+    var fila = buscar_(leer_('INFRACCIONES'), 'id', d.id);
+    if (!fila) throw error_('NO_EXISTE', 'Esa infracción ya no está en la planilla.');
+    if (fila.pdf_drive_id) throw error_('DATOS', 'Esa infracción ya tiene un PDF.');
+    if (!fila.patente) throw error_('DATOS', 'Completá primero la patente en la planilla: define la carpeta de Drive.');
+    var cambios = faltantes_(fila, d.datos || {});
+    Object.keys(cambios).forEach(function (c) { fila[c] = cambios[c]; });
+    var archivo = guardarPdf_(fila, d.pdf_base64);
+    cambios.pdf_url = archivo.getUrl();
+    cambios.pdf_drive_id = archivo.getId();
+    try {
+      actualizar_('INFRACCIONES', fila.id, cambios);
+    } catch (err) {
+      archivo.setTrashed(true);
+      throw err;
+    }
+    return publica_(buscar_(leer_('INFRACCIONES'), 'id', d.id));
+  });
+}
+
+/** Datos del acta leída que la fila todavía no tiene. */
+function faltantes_(fila, x) {
+  var leido = {
+    conductor: texto_(x.conductor), municipio: texto_(x.municipio),
+    fecha_infraccion: fecha_(x.fecha_infraccion), hora_infraccion: hora_(x.hora_infraccion),
+    lugar: texto_(x.lugar), motivo: texto_(x.motivo), fecha_vencimiento: fecha_(x.fecha_vencimiento),
+    observaciones: texto_(x.observaciones)
+  };
+  // Los importes se completan solo si no había ninguno: no se mezclan dos fuentes.
+  if (fila.importe_voluntario === '' && fila.importe_total === '') {
+    leido.importe_voluntario = importe_(x.importe_voluntario);
+    leido.importe_total = importe_(x.importe_total);
+  }
+  var c = {};
+  Object.keys(leido).forEach(function (k) { if (fila[k] === '' && leido[k] !== '') c[k] = leido[k]; });
+  if (c.conductor) c.conductor_confianza = enLista_(x.conductor_confianza, CONFIANZAS, 'manual');
+  return c;
+}
+
+function accionSugerirConductor_(d) {
+  var inf = buscar_(leer_('INFRACCIONES'), 'id', d.id);
+  if (!inf) throw error_('NO_EXISTE', 'Esa infracción ya no está en la planilla.');
+  var r = sugerirConductores_([inf]);
+  if (r.error && !r.sugerencias[inf.id]) throw error_('IA', r.error);
+  return r.sugerencias[inf.id] || {
+    conductor: '', confianza: '',
+    motivo: 'No hay datos suficientes. Cargá una asignación, un conductor habitual o una observación.'
+  };
+}
+
+/* ───────────── Utilidades ───────────── */
+
+function patente_(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+function patenteValida_(p) { return /^([A-Z]{3}\d{3}|[A-Z]{2}\d{3}[A-Z]{2})$/.test(p); }
+
+/** Devuelve YYYY-MM-DD o ''. Interpreta DD/MM/YYYY. */
+function fecha_(v) {
+  if (v instanceof Date) return isNaN(v) ? '' : Utilities.formatDate(v, ZONA, 'yyyy-MM-dd');
+  var s = String(v || '').trim(), a, m, d, x;
+  if ((x = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) { a = +x[1]; m = +x[2]; d = +x[3]; }
+  else if ((x = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})$/))) {
+    d = +x[1]; m = +x[2]; a = +x[3]; if (a < 100) a += 2000;
+  } else return '';
+  var f = new Date(Date.UTC(a, m - 1, d));
+  if (f.getUTCMonth() !== m - 1 || f.getUTCDate() !== d) return '';
+  return a + '-' + ('0' + m).slice(-2) + '-' + ('0' + d).slice(-2);
+}
+
+function hora_(v) {
+  if (v instanceof Date) return isNaN(v) ? '' : Utilities.formatDate(v, ZONA, 'HH:mm');
+  var x = String(v || '').match(/(\d{1,2})[:.](\d{2})/);
+  return x && +x[1] < 24 && +x[2] < 60 ? ('0' + x[1]).slice(-2) + ':' + x[2] : '';
+}
+
+/** Número o ''. Entiende 45.000, 45.000,50 y 45000.50. */
+function importe_(v) {
+  if (typeof v === 'number') return isFinite(v) && v >= 0 ? v : '';
+  var s = String(v === null || v === undefined ? '' : v).replace(/[^\d.,]/g, '');
+  if (!s) return '';
+  if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  var n = Number(s);
+  return isFinite(n) ? n : '';
+}
+
+function texto_(v) { return String(v === null || v === undefined ? '' : v).trim().slice(0, 2000); }
+function enLista_(v, lista, defecto) { return lista.indexOf(v) >= 0 ? v : defecto; }
+function unir_(a, b) { return [a, b].filter(String).join(' '); }
+function ahora_() { return Utilities.formatDate(new Date(), ZONA, 'yyyy-MM-dd HH:mm'); }
+function nuevoId_() { return 'INF-' + Utilities.getUuid().replace(/-/g, '').slice(0, 12).toUpperCase(); }
+function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k); }
+
+function paraArchivo_(v) {
+  return sinTildes_(v).toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+}
+function sinTildes_(v) { return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+
+function buscar_(filas, campo, valor) {
+  if (!valor) return null;
+  for (var i = 0; i < filas.length; i++) if (filas[i][campo] === valor) return filas[i];
+  return null;
+}
+
+function publica_(r) {
+  var o = {};
+  HOJAS.INFRACCIONES.forEach(function (c) { o[c] = r[c]; });
+  return o;
+}
+
+function conBloqueo_(fn) {
+  var l = LockService.getScriptLock();
+  if (!l.tryLock(20000)) throw error_('OCUPADO', 'La planilla está ocupada. Probá de nuevo en unos segundos.');
+  try { return fn(); } finally { l.releaseLock(); }
+}
+
+function error_(codigo, mensaje, detalle) {
+  var e = new Error(mensaje);
+  e.codigo = codigo;
+  e.detalle = detalle;
+  return e;
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
