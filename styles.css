@@ -857,7 +857,7 @@ body.fijo { overflow: hidden; }
 .badge--nueva { background: var(--blue-bg); color: #0058b0; }
 .badge--vencida { background: var(--red-bg); color: #b3261e; }
 .badge--pronto { background: var(--amber-bg); color: #8a5300; }
-.badge--ok, .e-pagada { background: var(--green-bg); color: #14693f; }
+.badge--ok, .e-pagada, .e-completa { background: var(--green-bg); color: #14693f; }
 .e-en-gestion { background: var(--blue-bg); color: #0058b0; }
 .e-descargo { background: var(--amber-bg); color: #8a5300; }
 .kpi-card__meta, .sync-time, .portal-card__footer, .data-table th, .detail-list dt { color: var(--text-secondary); }

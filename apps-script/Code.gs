@@ -36,6 +36,7 @@ function doPost(e) {
       actualizar: accionActualizar_,
       adjuntarPdf: accionAdjuntarPdf_,
       sugerirConductor: accionSugerirConductor_,
+      completar: accionCompletar_,
       importar: accionImportar_,
       unir: accionUnir_
     };
@@ -214,6 +215,51 @@ function accionAdjuntarPdf_(d) {
       throw err;
     }
     return publica_(buscar_(leer_('INFRACCIONES'), 'id', d.id));
+  });
+}
+
+/**
+ * Marca como completas las actas que ya se enviaron a pagar: { actas: [datos leídos del PDF] }.
+ * La que no está se agrega. Los importes del PDF mandan, porque son los de la boleta que se pagó.
+ * Devuelve, en el mismo orden, el id de cada una y si ya tiene su PDF.
+ */
+function accionCompletar_(d) {
+  var actas = d.actas || [];
+  if (actas.length > MAX_LOTE) throw error_('DATOS', 'Enviá hasta ' + MAX_LOTE + ' actas por lote.');
+  return conBloqueo_(function () {
+    var indice = {}, flota = {}, agregar = [], cambiar = {};
+    leer_('FLOTA').forEach(function (f) { flota[f.patente] = f; });
+    leer_('INFRACCIONES').forEach(function (f) { if (f.id) indexar_(indice, f); });
+    var res = actas.map(function (a) {
+      var x = { patente: patente_(a.patente), numero_acta: texto_(a.numero_acta), municipio: texto_(a.municipio), causa: '' };
+      if (!patenteValida_(x.patente) || !x.numero_acta) return { error: 'Falta la patente o el número de acta.' };
+      var f = enIndice_(indice, x), nueva = !f;
+      if (nueva) {
+        var camion = flota[x.patente] || {};
+        f = {};
+        HOJAS.INFRACCIONES.forEach(function (c) { f[c] = ''; });
+        f.id = nuevoId_(); f.patente = x.patente; f.numero_acta = x.numero_acta; f.municipio = x.municipio;
+        f.interno = camion.interno || ''; f.base = camion.base || '';
+        f.estado = 'Pendiente'; f.origen_carga = 'PDF'; f.fecha_carga = ahora_();
+      }
+      var c = faltantes_(f, a), vol = importe_(a.importe_voluntario), tot = importe_(a.importe_total);
+      if (CERRADOS.indexOf(f.estado) < 0) {
+        c.estado = 'Completa';
+        if (vol !== '' && vol !== f.importe_voluntario) c.importe_voluntario = vol;
+        if (tot !== '' && tot !== f.importe_total) c.importe_total = tot;
+      }
+      if (c.fecha_vencimiento) moverPdf_(f, c.fecha_vencimiento);
+      Object.keys(c).forEach(function (k) { f[k] = c[k]; });
+      if (nueva) { agregar.push(f); indexar_(indice, f); }
+      else if (f._fila && Object.keys(c).length) {
+        var previo = cambiar[f._fila];
+        cambiar[f._fila] = { fila: f, cambios: previo ? Object.assign(previo.cambios, c) : c };
+      }
+      return { id: f.id, nueva: nueva, estado: f.estado, tiene_pdf: !!f.pdf_drive_id };
+    });
+    escribir_('INFRACCIONES', Object.keys(cambiar).map(function (k) { return cambiar[k]; }));
+    anexar_('INFRACCIONES', agregar);
+    return res;
   });
 }
 

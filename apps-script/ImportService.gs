@@ -95,10 +95,10 @@ function desdePortal_(a) {
 
 /**
  * Importe y vencimiento: manda el portal. Estado, conductor, observaciones y PDF no se tocan.
- * Una infracción pagada o anulada conserva los importes con los que se cerró.
+ * Una infracción completa, pagada o anulada conserva los importes con los que se cerró.
  */
 function cambiosDePortal_(f, x) {
-  var c = {}, cerrada = f.estado === 'Pagada' || f.estado === 'Anulada';
+  var c = {}, cerrada = CERRADOS.indexOf(f.estado) >= 0;
   function pone(k, v) { if (String(f[k]) !== String(v)) c[k] = v; }
   ['municipio', 'fecha_infraccion', 'hora_infraccion', 'lugar', 'motivo'].forEach(function (k) {
     if (!f[k] && x[k]) pone(k, x[k]);

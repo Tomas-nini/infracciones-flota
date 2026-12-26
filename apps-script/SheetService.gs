@@ -13,7 +13,9 @@ var HOJAS = {
 };
 // Las repetidas que se unen se guardan acá antes de sacarlas de INFRACCIONES.
 HOJAS.REPETIDAS = ['unida_a', 'fecha_union'].concat(HOJAS.INFRACCIONES);
-var ESTADOS = ['Pendiente', 'En gestión', 'Descargo', 'Pagada', 'Anulada'];
+// Completa: ya se envió a pagar. Un relevamiento nuevo no la reabre aunque el portal la siga mostrando.
+var ESTADOS = ['Pendiente', 'En gestión', 'Descargo', 'Completa', 'Pagada', 'Anulada'];
+var CERRADOS = ['Completa', 'Pagada', 'Anulada'];
 var CONFIANZAS = ['alta', 'media', 'baja', 'manual'];
 var COL_FECHA = ['fecha_infraccion', 'fecha_vencimiento', 'fecha_desde', 'fecha_hasta'];
 var COL_IMPORTE = ['importe_voluntario', 'importe_total'];
@@ -45,7 +47,7 @@ function setupSpreadsheet() {
   // Listas desplegables. Nombres y patentes avisan pero no bloquean.
   lista_('INFRACCIONES', 'estado', ESTADOS);
   lista_('INFRACCIONES', 'conductor_confianza', CONFIANZAS);
-  lista_('INFRACCIONES', 'origen_carga', ['IA-PDF', 'Manual', 'Portal']);
+  lista_('INFRACCIONES', 'origen_carga', ['IA-PDF', 'PDF', 'Manual', 'Portal']);
   lista_('INFRACCIONES', 'revisada', ['SI']);
   lista_('FLOTA', 'activo', ['SI', 'NO']);
   lista_('CHOFERES', 'estado', ['Activo', 'Inactivo']);

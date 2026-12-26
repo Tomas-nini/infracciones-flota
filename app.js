@@ -40,11 +40,11 @@
   };
   const importeCampo = v => (v === '' || v == null ? '' : new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(v));
 
-  const ESTADOS = ['Pendiente', 'En gestión', 'Descargo', 'Pagada', 'Anulada'];
-  const CERRADOS = ['Pagada', 'Anulada'];
+  const ESTADOS = ['Pendiente', 'En gestión', 'Descargo', 'Completa', 'Pagada', 'Anulada'];
+  const CERRADOS = ['Completa', 'Pagada', 'Anulada'];
   const cerrada = i => CERRADOS.includes(i.estado);
   /* Dónde se ve cada acta. Las que todavía no vencieron van primero: son las que hay que pagar. */
-  const VISTAS = { pagar: 'Por pagar', vencidas: 'Vencidas', sinfecha: 'Sin vencimiento', cerradas: 'Pagadas y anuladas' };
+  const VISTAS = { pagar: 'Por pagar', vencidas: 'Vencidas', sinfecha: 'Sin vencimiento', cerradas: 'Completas y pagadas' };
   const vista = i => {
     if (cerrada(i)) return 'cerradas';
     const n = dias(i.fecha_vencimiento);

@@ -10,7 +10,7 @@ Una sola app para las infracciones que llegan en PDF y las que se consultan por 
 El repositorio es público: acá va solo código. Patentes, actas, importes y claves no se suben nunca.
 
 ## Uso
-- **Por pagar** muestra las actas que no vencieron, de la más próxima a la más lejana. Las demás están en **Vencidas**, **Sin vencimiento** y **Pagadas y anuladas**.
+- **Por pagar** muestra las actas que no vencieron, de la más próxima a la más lejana. Las demás están en **Vencidas**, **Sin vencimiento** y **Completas y pagadas** (incluye las anuladas).
 - **Localidades y portales** muestra una tarjeta por portal con su deuda. Al tocarla se ven solo esas actas.
 - **Cargar PDF** lee el acta con IA. Si ya está cargada, no crea otra: le agrega el PDF y los datos que falten.
 - **Buscar repetidas** revisa todas las actas. Al unir dos, la que sale queda copiada en la hoja `REPETIDAS`.
@@ -18,7 +18,8 @@ El repositorio es público: acá va solo código. Patentes, actas, importes y cl
 
 ## Reglas
 - **Misma acta:** igual patente e igual número, sin importar guiones, ceros iniciales ni el `-00` final de Provincia. También se compara el número de causa. Con números de menos de 7 cifras tiene que coincidir el municipio.
-- **Al importar:** el importe y el vencimiento los manda el portal. El estado, el conductor, las observaciones y el PDF no se tocan. Las pagadas y anuladas conservan sus importes.
+- **Al importar:** el importe y el vencimiento los manda el portal. El estado, el conductor, las observaciones y el PDF no se tocan. Las completas, pagadas y anuladas conservan sus importes.
+- **Completa:** ya se envió a pagar. No suma en la deuda y sigue completa aunque el portal la siga mostrando impaga.
 - **A pagar hoy:** el importe con descuento hasta el día del vencimiento inclusive; después, el total.
 - **Provincia** informa cuándo generó el acta, no cuándo fue la infracción. Esa fecha queda en `nota_portal`.
 
