@@ -29,6 +29,7 @@
       <button class="btn btn--ghost btn--sm" id="btn-actualizar">Actualizar</button>
       <button class="btn btn--ghost btn--sm" id="btn-repetidas">Buscar repetidas</button>
       <button class="btn btn--ghost btn--sm" id="btn-importar">Importar portales</button>
+      <a class="btn btn--ghost btn--sm" id="lnk-drive" target="_blank" rel="noopener" hidden>PDF en Drive</a>
       <button class="btn btn--primary btn--sm" id="btn-nueva">Cargar PDF</button>
     </div>
   </div>
@@ -36,6 +37,8 @@
 
 <main id="app" class="container" hidden>
   <section id="kpis" class="kpi-grid" aria-label="Indicadores principales"></section>
+
+  <section id="portales" class="section-block" aria-labelledby="t-portales"></section>
 
   <section class="section-block table-card" aria-label="Infracciones">
     <div class="table-toolbar">
@@ -57,8 +60,6 @@
     <div id="resumen" class="resumen"></div>
     <div id="lista" class="table-wrap"></div>
   </section>
-
-  <section id="portales" class="section-block" aria-labelledby="t-portales"></section>
 </main>
 
 <section id="acceso" class="acceso" hidden>

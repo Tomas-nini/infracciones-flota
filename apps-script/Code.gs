@@ -68,6 +68,8 @@ function accionListar_(d) {
       .map(function (c) { return { nombre_completo: c.nombre_completo, estado: c.estado }; }),
     portales: leer_('PORTALES').filter(function (p) { return p.portal; }).map(sinFila_)
   };
+  var raiz = prop_('ROOT_FOLDER_ID');
+  resto.carpeta = raiz ? 'https://drive.google.com/drive/folders/' + raiz : '';
   var cols = HOJAS.INFRACCIONES;
   resto.columnas = cols;
   resto.filas = filas.map(function (r) { return cols.map(function (c) { return r[c]; }); });
@@ -185,9 +187,10 @@ function accionActualizar_(d) {
   if ('observaciones' in c) c.observaciones = texto_(c.observaciones);
 
   return conBloqueo_(function () {
-    if (!actualizar_('INFRACCIONES', d.id, c)) {
-      throw error_('NO_EXISTE', 'Esa infracción ya no está en la planilla.');
-    }
+    var antes = buscar_(leer_('INFRACCIONES'), 'id', d.id);
+    if (!antes) throw error_('NO_EXISTE', 'Esa infracción ya no está en la planilla.');
+    actualizar_('INFRACCIONES', d.id, c);
+    if ('fecha_vencimiento' in c) moverPdf_(antes, c.fecha_vencimiento);
     return publica_(buscar_(leer_('INFRACCIONES'), 'id', d.id));
   });
 }
@@ -199,7 +202,6 @@ function accionAdjuntarPdf_(d) {
     var fila = buscar_(leer_('INFRACCIONES'), 'id', d.id);
     if (!fila) throw error_('NO_EXISTE', 'Esa infracción ya no está en la planilla.');
     if (fila.pdf_drive_id) throw error_('DATOS', 'Esa infracción ya tiene un PDF.');
-    if (!fila.patente) throw error_('DATOS', 'Completá primero la patente en la planilla: define la carpeta de Drive.');
     var cambios = faltantes_(fila, d.datos || {});
     Object.keys(cambios).forEach(function (c) { fila[c] = cambios[c]; });
     var archivo = guardarPdf_(fila, d.pdf_base64);

@@ -61,6 +61,7 @@ function importarActas_(actas) {
     }
     var c = cambiosDePortal_(f, x);
     if (!Object.keys(c).length) { res.sin_cambios++; return; }
+    if (c.fecha_vencimiento) moverPdf_(f, c.fecha_vencimiento);
     Object.keys(c).forEach(function (k) { f[k] = c[k]; });
     if (f._fila) cambiar[f._fila] = { fila: f, cambios: c };
     res.actualizadas++;

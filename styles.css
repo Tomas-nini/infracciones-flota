@@ -947,3 +947,15 @@ progress { width: 100%; margin-top: 8px; accent-color: var(--text-primary); }
   .n-cab { padding: 14px 16px; gap: 10px; } .n-cuerpo { padding: 16px 16px 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; animation-duration: 2s !important; } }
+
+/* Tarjetas por localidad */
+.portal-card.is-active { border-color: var(--accent-blue); box-shadow: 0 0 0 1px var(--accent-blue); }
+.portal-card__deuda { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; text-align: left; color: var(--accent-blue); cursor: pointer; }
+.portal-card__deuda strong { font-size: 18px; font-weight: 600; color: var(--text-primary); }
+.portal-card__deuda.sin { color: var(--text-secondary); cursor: default; min-height: 27px; align-items: center; }
+.portal-card__deuda:hover span { text-decoration: underline; }
+.portal-card__link, .portal-card__deuda span { white-space: nowrap; }
+@media (max-width: 720px) { /* en el celular se deslizan de costado, para que la lista quede cerca */
+  .portals-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82%; overflow-x: auto; scroll-snap-type: x proximity; padding: 1px 1px 8px; }
+  .portal-card { scroll-snap-align: start; }
+}

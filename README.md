@@ -4,13 +4,14 @@ Una sola app para las infracciones que llegan en PDF y las que se consultan por 
 
 - **Panel:** GitHub Pages, en la raíz de este repositorio.
 - **API:** Google Apps Script, en `apps-script/`.
-- **Datos:** Google Sheets. Los PDF quedan en Google Drive.
+- **Datos:** Google Sheets. Los PDF quedan en Google Drive, en una carpeta por mes de vencimiento (`Enero 2027`). Si cambia el vencimiento, el PDF se mueve solo.
 - **Consulta por patente:** el programa flota-multas, que corre en la computadora porque algunos portales piden un CAPTCHA que valida una persona.
 
 El repositorio es público: acá va solo código. Patentes, actas, importes y claves no se suben nunca.
 
 ## Uso
 - **Por pagar** muestra las actas que no vencieron, de la más próxima a la más lejana. Las demás están en **Vencidas**, **Sin vencimiento** y **Pagadas y anuladas**.
+- **Localidades y portales** muestra una tarjeta por portal con su deuda. Al tocarla se ven solo esas actas.
 - **Cargar PDF** lee el acta con IA. Si ya está cargada, no crea otra: le agrega el PDF y los datos que falten.
 - **Buscar repetidas** revisa todas las actas. Al unir dos, la que sale queda copiada en la hoja `REPETIDAS`.
 - **Importar portales** carga `web/data/demo_data.json` de flota-multas. El programa también lo sube solo al terminar cada consulta.

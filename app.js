@@ -104,7 +104,7 @@
 /* Vista principal: indicadores, pestañas por vencimiento, filtros y tablas. */
 (function (App) {
   const u = App.u, { $, $$, esc } = u;
-  const vacios = () => ({ base: '', texto: '', municipio: '', pago: '', estado: '' });
+  const vacios = () => ({ base: '', texto: '', municipio: '', pago: '', estado: '', fuente: '' });
   let f = vacios(), vista = 'pagar', tope = 150;
   const PAGOS = { descuento: 'Con descuento vigente', sin_descuento: 'Sin descuento', sin_importe: 'Sin importe informado' };
   const pago = i => (u.aPagar(i) === '' ? 'sin_importe' : u.conDescuento(i) ? 'descuento' : 'sin_descuento');
@@ -116,7 +116,7 @@
     return !t || campos.includes(t) || (p.length > 2 && (patente || '').includes(p));
   }
   const filtradas = () => App.datos.infracciones.filter(i =>
-    (!f.base || i.base === f.base) && (!f.municipio || i.municipio === f.municipio) && (!f.estado || i.estado === f.estado) &&
+    (!f.base || i.base === f.base) && (!f.fuente || (i.fuente || 'otras') === f.fuente) && (!f.municipio || i.municipio === f.municipio) && (!f.estado || i.estado === f.estado) &&
     (!f.pago || pago(i) === f.pago) && coincide(buscable(i), i.patente));
   const porVencer = (a, b) => (a.fecha_vencimiento || '9999').localeCompare(b.fecha_vencimiento || '9999') || a.patente.localeCompare(b.patente);
   const ORDEN = {
@@ -244,18 +244,27 @@
   }
 
   const ESTADO_PORTAL = { ok: ['Completo', 'ok'], parcial: ['Parcial', 'warn'], bloqueado_captcha: ['Pide CAPTCHA', 'warn'], no_disponible_cuota: ['Sin cupo por ahora', 'err'], caido: ['Caído en origen', 'err'] };
+  /* Una tarjeta por portal, con lo que se debe ahí. Las actas que no vienen de un portal van en la última. */
   function portales() {
-    const l = App.datos.portales;
+    const l = App.datos.portales, por = {};
+    App.datos.infracciones.forEach(i => { if (!u.cerrada(i)) (por[i.fuente || 'otras'] = por[i.fuente || 'otras'] || []).push(i); });
     $('#portales').hidden = !l.length;
-    $('#portales').innerHTML = `<div class="section-header"><div><h2 class="section-title" id="t-portales">Portales oficiales</h2>
-      <p class="section-subtitle">Unidades leídas en cada uno. Mientras falten, la deuda total es un piso.</p></div></div>
+    const tarjeta = (clave, nombre, estado, detalle, pie) => {
+      const a = por[clave] || [];
+      return `<article class="portal-card${f.fuente === clave ? ' is-active' : ''}"><div><div class="portal-card__top"><h3 class="portal-card__title">${esc(nombre)}</h3>${estado}</div>
+        <p class="portal-card__desc" title="${esc(detalle)}">${esc(detalle)}</p></div>
+        ${a.length ? `<button class="portal-card__deuda" data-fuente="${esc(clave)}" aria-pressed="${f.fuente === clave}"><strong class="tabular">${a.some(i => u.aPagar(i) !== '') ? u.dinero(u.suma(a)) : 'Sin importe'}</strong><span>${f.fuente === clave ? 'Quitar filtro' : `Ver ${cuantas(a.length)}`}</span></button>`
+                   : '<p class="portal-card__deuda sin">Sin actas abiertas</p>'}
+        <div class="portal-card__footer">${pie}</div></article>`;
+    };
+    $('#portales').innerHTML = `<div class="section-header"><div><h2 class="section-title" id="t-portales">Localidades y portales</h2>
+      <p class="section-subtitle">Deuda abierta y unidades leídas en cada uno. Mientras falten unidades, la deuda total es un piso.</p></div></div>
       <div class="portals-grid">${l.map(p => {
         const [t, c] = ESTADO_PORTAL[p.estado] || [p.estado, 'neutral'];
-        return `<article class="portal-card"><div><div class="portal-card__top"><h3 class="portal-card__title">${esc(p.nombre || p.portal)}</h3>
-          <span class="portal-card__status"><span class="status-dot status-dot--${c}"></span>${esc(t)}</span></div><p class="portal-card__desc">${esc(p.detalle)}</p></div>
-          <div class="portal-card__footer"><span class="tabular">${esc(p.unidades_leidas || 0)} de ${esc(p.unidades_padron || '—')} · ${u.fecha(p.fecha)}</span>
-          ${/^https:\/\//.test(p.url) ? `<a class="portal-card__link" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Abrir portal ↗</a>` : ''}</div></article>`;
-      }).join('')}</div>`;
+        return tarjeta(p.portal, p.nombre || p.portal, `<span class="portal-card__status"><span class="status-dot status-dot--${c}"></span>${esc(t)}</span>`, p.detalle,
+          `<span class="tabular">${esc(p.unidades_leidas || 0)}/${esc(p.unidades_padron || '—')} unidades leídas</span>
+          ${/^https:\/\//.test(p.url) ? `<a class="portal-card__link" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Abrir portal ↗</a>` : ''}`);
+      }).join('')}${por.otras ? tarjeta('otras', 'Otras localidades', '', 'Actas cargadas por PDF, a mano o desde la planilla inicial que no aparecieron en los portales', `<span>${new Set(por.otras.map(i => i.municipio).filter(Boolean)).size} jurisdicciones</span>`) : ''}</div>`;
   }
 
   function csv() {
@@ -273,6 +282,9 @@
   function render() {
     const foco = document.activeElement?.closest?.('#lista tr')?.dataset.id;
     kpis(); opciones(); lista(); portales();
+    const c = App.datos.carpeta || '';
+    $('#lnk-drive').hidden = !c.startsWith('https://drive.google.com/');
+    if (c) $('#lnk-drive').href = c;
     if (foco) $(`#lista tr[data-id="${CSS.escape(foco)}"] .abrir`)?.focus({ preventScroll: true });
   }
 
@@ -283,7 +295,7 @@
     $('#lista').innerHTML = `<div aria-hidden="true">${Array(8).fill(`<div class="hueso-fila">${b('80%')}${b('70%')}${b('95%')}${b('80%')}${b('60%')}</div>`).join('')}</div>`;
   }
 
-  function limpiar() { f = vacios(); $('#f-texto').value = ''; tope = 150; opciones(); lista(); }
+  function limpiar() { f = vacios(); $('#f-texto').value = ''; tope = 150; opciones(); lista(); portales(); }
 
   function iniciar() {
     let espera;
@@ -309,8 +321,19 @@
         f = { ...vacios(), texto: c }; $('#f-texto').value = c;
         const suyas = App.datos.infracciones.filter(i => i.patente === c).map(u.vista);
         vista = Object.keys(u.VISTAS).find(k => suyas.includes(k)) || 'pagar';
-        opciones(); lista();
+        opciones(); lista(); portales();
       }
+    });
+    $('#portales').addEventListener('click', e => {
+      const k = e.target.closest('[data-fuente]')?.dataset.fuente;
+      if (!k) return;
+      const quitar = f.fuente === k;
+      f = { ...vacios(), fuente: quitar ? '' : k }; $('#f-texto').value = ''; tope = 150;
+      const hay = filtradas().map(u.vista);
+      if (!hay.includes(vista)) vista = Object.keys(u.VISTAS).find(v => hay.includes(v)) || 'pagar';
+      opciones(); lista(); portales();
+      if (!quitar) $('#vistas').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      $(`[data-fuente="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
     });
   }
 
@@ -870,7 +893,7 @@
       const d = await App.api.llamar('listar', { version });
       if (!d.sin_cambios && v === cambios) { // si hubo un guardado mientras tanto, esta copia ya es vieja
         version = d.version;
-        App.datos = { flota: d.flota, choferes: d.choferes, portales: d.portales,
+        App.datos = { flota: d.flota, choferes: d.choferes, portales: d.portales, carpeta: d.carpeta,
           infracciones: d.filas.map(f => Object.fromEntries(d.columnas.map((c, n) => [c, f[n]]))) };
       }
       const primera = !entro;
