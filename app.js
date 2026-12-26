@@ -109,10 +109,11 @@
 /* Vista principal: indicadores, pestañas por vencimiento, filtros y tablas. */
 (function (App) {
   const u = App.u, { $, $$, esc } = u;
-  const vacios = () => ({ base: '', texto: '', municipio: '', pago: '', estado: '', fuente: '' });
+  const vacios = () => ({ base: '', texto: '', municipio: '', pago: '', estado: '', fuente: '', sinFactura: '' });
   let f = vacios(), vista = 'pagar', tope = 150;
   const PAGOS = { descuento: 'Con descuento vigente', sin_descuento: 'Sin descuento', sin_importe: 'Sin importe informado' };
   const pago = i => (u.aPagar(i) === '' ? 'sin_importe' : u.conDescuento(i) ? 'descuento' : 'sin_descuento');
+  const tieneFactura = i => /^https:\/\//.test(i.pdf_url);
   const VISTAS = { ...u.VISTAS, unidades: 'Unidades' };
 
   const buscable = i => i._b || (i._b = u.plano([i.patente, i.interno, i.numero_acta, i.causa, i.conductor, i.municipio, i.motivo, i.lugar, i.juzgado].join(' ')));
@@ -123,6 +124,7 @@
   const filtradas = () => App.datos.infracciones.filter(i =>
     (!f.base || i.base === f.base) && (!f.fuente || (i.fuente || 'otras') === f.fuente) && (!f.municipio || i.municipio === f.municipio) && (!f.estado || i.estado === f.estado) &&
     (!f.pago || pago(i) === f.pago) && coincide(buscable(i), i.patente));
+  const enVista = i => u.vista(i) === vista && (vista !== 'pagar' || !f.sinFactura || !tieneFactura(i));
   const porVencer = (a, b) => (a.fecha_vencimiento || '9999').localeCompare(b.fecha_vencimiento || '9999') || a.patente.localeCompare(b.patente);
   const ORDEN = {
     pagar: porVencer,
@@ -170,7 +172,8 @@
         ${u.cerrada(i) || !i.fecha_vencimiento ? '' : `<span class="badge ${claseVence(i)}">${u.relativo(i.fecha_vencimiento)}</span>`}</td>
       <td class="c-pat"><span class="plate-badge">${esc(i.patente || 'Sin patente')}</span><small>${esc(i.base)}</small></td>
       <td class="c-motivo">${esc(i.municipio || 'Sin jurisdicción')}<small title="${esc(i.motivo)}">${esc(i.motivo)}</small></td>
-      <td class="c-acta tabular">${esc(i.numero_acta || '—')}${i.pdf_url ? '<small>Con PDF</small>' : ''}</td>
+      <td class="c-acta tabular">${esc(i.numero_acta || '—')}${tieneFactura(i) ? `<a class="ver-factura" href="${esc(i.pdf_url)}" target="_blank" rel="noopener" aria-label="Ver factura del acta ${esc(i.numero_acta || 'sin número')}">Ver factura</a>`
+        : u.vista(i) === 'pagar' ? '<small class="falta">Sin factura</small>' : ''}</td>
       <td class="c-cond">${i.conductor ? esc(i.conductor) : '<span class="falta">Sin conductor</span>'}</td>
       <td class="c-monto tabular"><strong>${monto === '' ? 'Sin importe' : u.dinero(monto)}</strong><small>${pie}</small></td>
       <td class="c-estado"><span class="${u.claseEstado(i.estado)}">${esc(i.estado || 'Pendiente')}</span></td></tr>`;
@@ -219,9 +222,12 @@
       $('#lista').innerHTML = n.unidades ? tablaUnidades() : vacio(n);
       return;
     }
-    const l = todas.filter(i => u.vista(i) === vista).sort(ORDEN[vista]);
+    const l = todas.filter(enVista).sort(ORDEN[vista]);
     const sin = l.filter(i => u.aPagar(i) === '').length;
+    const faltan = vista === 'pagar' ? l.filter(i => !tieneFactura(i)).length : 0;
+    const boton = vista !== 'pagar' ? '' : f.sinFactura ? 'Ver todas' : faltan ? `Ver ${faltan.toLocaleString('es-AR')} sin factura` : '';
     $('#resumen').innerHTML = l.length ? `<span><b>${cuantas(l.length)}</b> · <b class="tabular">${u.dinero(u.suma(l))}</b>${sin ? ` · ${sin.toLocaleString('es-AR')} sin importe` : ''}</span>
+      ${boton ? `<button class="btn-texto" data-accion="sin-factura" aria-pressed="${Boolean(f.sinFactura)}">${boton}</button>` : ''}
       <button class="btn-texto" data-accion="csv">Exportar esta lista</button>` : '';
     $('#lista').innerHTML = l.length ? tabla(l) : vacio(n);
   }
@@ -275,7 +281,7 @@
   function csv() {
     const cols = ['patente', 'base', 'municipio', 'numero_acta', 'fecha_infraccion', 'motivo', 'fecha_vencimiento', 'a_pagar_hoy', 'importe_voluntario', 'importe_total', 'conductor', 'estado', 'url_pago'];
     const celda = v => { const t = String(v ?? ''); return `"${(/^[=+\-@]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
-    const filas = filtradas().filter(i => u.vista(i) === vista).sort(ORDEN[vista])
+    const filas = filtradas().filter(enVista).sort(ORDEN[vista])
       .map(i => cols.map(c => celda(c === 'a_pagar_hoy' ? u.aPagar(i) : i[c])).join(';'));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\uFEFF' + [cols.join(';'), ...filas].join('\r\n')], { type: 'text/csv;charset=utf-8' }));
@@ -309,14 +315,19 @@
     $('#btn-limpiar').addEventListener('click', limpiar);
     $('#vistas').addEventListener('click', e => {
       const k = e.target.closest('[data-vista]')?.dataset.vista;
-      if (k) { vista = k; tope = 150; lista(); $(`[data-vista="${k}"]`).focus(); }
+      if (k) { vista = k; f.sinFactura = ''; tope = 150; lista(); $(`[data-vista="${k}"]`).focus(); }
     });
     $('#bases').addEventListener('click', e => {
       const b = e.target.closest('[data-base]');
       if (b) { f.base = b.dataset.base; tope = 150; opciones(); lista(); }
     });
-    $('#resumen').addEventListener('click', e => { if (e.target.dataset.accion === 'csv') csv(); });
+    $('#resumen').addEventListener('click', e => { 
+      const a = e.target.dataset.accion;
+      if (a === 'csv') csv();
+      if (a === 'sin-factura') { f.sinFactura = f.sinFactura ? '' : 'si'; tope = 150; lista(); $('[data-accion="sin-factura"]')?.focus(); }
+    });
     $('#lista').addEventListener('click', e => {
+      if (e.target.closest('a')) return; // la factura se abre en Drive, sin abrir el detalle
       const a = e.target.closest('[data-accion]')?.dataset.accion;
       if (a === 'limpiar') return limpiar();
       if (a === 'mas') { tope += 150; return lista(); }
@@ -392,9 +403,9 @@
           ${dato('Origen', [i.origen_carga, i.fuente && i.origen_carga !== 'Portal' && 'también en el portal', u.fecha(i.fecha_carga)].filter(Boolean).join(' · '))}</dl>
       </div>
       <footer class="drawer__footer">
-        ${pago ? `<a class="btn btn--primary btn--full" href="${esc(pago)}" target="_blank" rel="noopener noreferrer">Ir al portal oficial de pago</a>` : ''}
-        ${pdf ? `<a class="btn btn--secondary btn--full" href="${esc(pdf)}" target="_blank" rel="noopener">Ver PDF en Drive</a>`
-              : `<label class="btn btn--secondary btn--full adjuntar">Adjuntar PDF<input id="d-pdf" type="file" accept="application/pdf,.pdf"></label>`}
+        ${pdf ? `<a class="btn btn--primary btn--full" href="${esc(pdf)}" target="_blank" rel="noopener">Ver factura en Drive</a>` : ''}
+        ${pago ? `<a class="btn ${pdf ? 'btn--secondary' : 'btn--primary'} btn--full" href="${esc(pago)}" target="_blank" rel="noopener noreferrer">Ir al portal oficial de pago</a>` : ''}
+        ${pdf ? '' : `<label class="btn btn--secondary btn--full adjuntar">Adjuntar factura<input id="d-pdf" type="file" accept="application/pdf,.pdf"></label>`}
       </footer>`;
   }
 

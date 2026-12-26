@@ -960,3 +960,8 @@ progress { width: 100%; margin-top: 8px; accent-color: var(--text-primary); }
   .portal-card { scroll-snap-align: start; }
 }
 @media (max-width: 360px) { .kpi-card { min-width: 0; } .kpi-card__value { font-size: 16px; } .data-table .grupo em { display: block; margin-left: 0; } }
+
+/* Factura en Drive, desde la lista */
+.ver-factura { display: block; padding: 4px 0; font-size: 12px; font-weight: 500; color: var(--accent-blue); text-decoration: none; }
+.ver-factura:hover { text-decoration: underline; }
+.resumen .btn-texto:first-of-type { margin-left: auto; }
