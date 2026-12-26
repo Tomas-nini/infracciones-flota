@@ -804,7 +804,7 @@
   function importar() {
     el.innerHTML = `<header class="n-cab"><h2 id="c-titulo">Importar portales</h2><button class="icon-btn" data-a="cerrar" aria-label="Cerrar">✕</button></header>
       <div class="n-cuerpo"><p class="nota">Suma lo que consultó el programa de tu computadora. Las actas que ya están se actualizan y no se duplican. Tus estados, conductores, observaciones y PDF no cambian.</p>
-      <label class="zona chica-alta"><input type="file" id="i-archivo" accept=".json,application/json"><b>Elegir demo_data.json</b><span>Está en flota-multas, carpeta web, carpeta data.</span></label>
+      <label class="zona chica-alta"><input type="file" id="i-archivo" accept=".json,application/json"><b>Elegir demo_data.json</b><span>Está en la carpeta del relevamiento por patente, en web, data.</span></label>
       <div id="i-estado" role="status"></div></div>`;
     el.showModal();
   }
@@ -814,7 +814,7 @@
     const est = $('#i-estado'), LOTE = 500;
     let d;
     try { d = JSON.parse(await archivo.text()); } catch { d = null; }
-    if (!Array.isArray(d?.infracciones) || !Array.isArray(d.camiones)) { est.innerHTML = '<p class="error">Ese archivo no es el de flota-multas. Buscá web/data/demo_data.json.</p>'; return; }
+    if (!Array.isArray(d?.infracciones) || !Array.isArray(d.camiones)) { est.innerHTML = '<p class="error">Ese archivo no es el del relevamiento por patente. Buscá web/data/demo_data.json.</p>'; return; }
     const total = d.infracciones.length, t = { nuevas: 0, actualizadas: 0, sin_cambios: 0, omitidas: 0 };
     const avance = n => { est.innerHTML = `<p>Subiendo ${n.toLocaleString('es-AR')} de ${total.toLocaleString('es-AR')} actas. No cierres esta ventana.</p><progress max="${total}" value="${n}"></progress>`; };
     ocupado = true; $('#i-archivo').disabled = true; avance(0);

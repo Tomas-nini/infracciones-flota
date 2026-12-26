@@ -5,7 +5,7 @@ Una sola app para las infracciones que llegan en PDF y las que se consultan por 
 - **Panel:** GitHub Pages, en la raíz de este repositorio.
 - **API:** Google Apps Script, en `apps-script/`.
 - **Datos:** Google Sheets. Los PDF quedan en Google Drive, en una carpeta por mes de vencimiento (`Enero 2027`). Si cambia el vencimiento, el PDF se mueve solo.
-- **Consulta por patente:** el programa flota-multas, que corre en la computadora porque algunos portales piden un CAPTCHA que valida una persona.
+- **Consulta por patente:** es un sistema aparte, `flota-multas` (carpeta "Relevamiento por patente"). Corre en la computadora porque algunos portales piden un CAPTCHA que valida una persona, y no está en este repositorio.
 
 El repositorio es público: acá va solo código. Patentes, actas, importes y claves no se suben nunca.
 
