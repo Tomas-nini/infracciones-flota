@@ -175,7 +175,13 @@ function accionUnir_(d) {
     HOJAS.INFRACCIONES.forEach(function (k) {
       if (k !== 'id' && k !== 'revisada' && queda[k] === '' && sale[k] !== '') c[k] = sale[k];
     });
-    if (queda.estado === 'Pendiente' && sale.estado !== 'Pendiente') c.estado = sale.estado;
+    var cierra = CERRADOS.indexOf(sale.estado) >= 0 && CERRADOS.indexOf(queda.estado) < 0;
+    if (cierra || (queda.estado === 'Pendiente' && sale.estado !== 'Pendiente')) c.estado = sale.estado;
+    // Una completa, pagada o anulada no vuelve a la deuda, y conserva el importe y el vencimiento con los que se cerró.
+    if (cierra && (sale.importe_voluntario !== '' || sale.importe_total !== '')) {
+      COL_IMPORTE.forEach(function (k) { c[k] = sale[k]; });
+    }
+    if (cierra && sale.fecha_vencimiento) c.fecha_vencimiento = sale.fecha_vencimiento;
     if (sale.observaciones && queda.observaciones && queda.observaciones.indexOf(sale.observaciones) < 0) {
       c.observaciones = queda.observaciones + ' ' + sale.observaciones;
     }
@@ -184,6 +190,7 @@ function accionUnir_(d) {
     copia.fecha_union = ahora_();
     agregar_('REPETIDAS', copia);
     if (Object.keys(c).length) actualizar_('INFRACCIONES', queda.id, c);
+    if (c.fecha_vencimiento) moverPdf_(queda, c.fecha_vencimiento);
     hoja_('INFRACCIONES').deleteRow(sale._fila);
     SpreadsheetApp.flush();
     return publica_(buscar_(leer_('INFRACCIONES'), 'id', queda.id));

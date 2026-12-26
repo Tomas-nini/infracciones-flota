@@ -125,8 +125,8 @@ function accionCrear_(d) {
     lugar: texto_(r.lugar),
     motivo: texto_(r.motivo),
     fecha_vencimiento: fecha_(r.fecha_vencimiento),
-    importe_voluntario: importe_(r.importe_voluntario),
-    importe_total: importe_(r.importe_total),
+    importe_voluntario: importeEscrito_(r.importe_voluntario),
+    importe_total: importeEscrito_(r.importe_total),
     estado: enLista_(r.estado, ESTADOS, 'Pendiente'),
     pdf_url: '',
     pdf_drive_id: '',
@@ -178,7 +178,7 @@ function accionActualizar_(d) {
     if (c.fecha_vencimiento && !f) throw error_('DATOS', 'Fecha de vencimiento inválida.');
     c.fecha_vencimiento = f;
   }
-  COL_IMPORTE.forEach(function (k) { if (k in c) c[k] = importe_(c[k]); });
+  COL_IMPORTE.forEach(function (k) { if (k in c) c[k] = importeEscrito_(c[k]); });
   if ('conductor' in c) {
     c.conductor = texto_(c.conductor);
     c.conductor_confianza = c.conductor ? enLista_(c.conductor_confianza, CONFIANZAS, 'manual') : '';
@@ -327,6 +327,13 @@ function importe_(v) {
   else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
   var n = Number(s);
   return isFinite(n) ? n : '';
+}
+
+/** Para lo que escribe una persona: vacío borra el importe; un texto que no es un número se rechaza. */
+function importeEscrito_(v) {
+  var n = importe_(v), s = String(v === null || v === undefined ? '' : v).replace(/[$\s]/g, '');
+  if (s && (n === '' || !/^[\d.,]+$/.test(s))) throw error_('DATOS', 'El importe tiene que ser un número.');
+  return n;
 }
 
 function texto_(v) { return String(v === null || v === undefined ? '' : v).trim().slice(0, 2000); }

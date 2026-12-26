@@ -38,6 +38,11 @@
     const n = Number(s);
     return Number.isFinite(n) ? n : '';
   };
+  /* Vacío es válido: borra el importe. Un texto como "a confirmar" no. */
+  const importeInvalido = v => {
+    const s = String(v ?? '').replace(/[$\s]/g, '');
+    return s !== '' && (importe(s) === '' || !/^[\d.,]+$/.test(s));
+  };
   const importeCampo = v => (v === '' || v == null ? '' : new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(v));
 
   const ESTADOS = ['Pendiente', 'En gestión', 'Descargo', 'Completa', 'Pagada', 'Anulada'];
@@ -97,7 +102,7 @@
     r.readAsDataURL(file);
   });
 
-  App.u = { $, $$, esc, dinero, hoyISO, dias, sumarDias, fecha, relativo, patente, patenteValida, plano, importe,
+  App.u = { $, $$, esc, dinero, hoyISO, dias, sumarDias, fecha, relativo, patente, patenteValida, plano, importe, importeInvalido,
     importeCampo, ESTADOS, cerrada, VISTAS, vista, conDescuento, aPagar, esMinimo, suma, clavesDe, mismaActa, claseEstado, toast, nuevoId, base64, pdfInvalido };
 })(window.App);
 
@@ -490,6 +495,10 @@
       if (e.target.id === 'd-pdf') return adjuntar(e.target);
       const k = e.target.dataset.campo;
       if (!k) return;
+      if (k.startsWith('importe') && u.importeInvalido(e.target.value)) {
+        e.target.value = u.importeCampo(actual()?.[k]);
+        return u.toast('Ese importe no es un número. Quedó el que estaba.', 'mal');
+      }
       const v = k.startsWith('importe') ? u.importe(e.target.value) : e.target.value.trim();
       if (v !== actual()?.[k]) guardar({ [k]: v }, e.target);
     });
@@ -667,9 +676,16 @@
     sel = sigue; render();
   }
 
+  function importeMal(error) {
+    const campo = ['#n-importe_voluntario', '#n-importe_total'].map(s => $(s)).find(c => u.importeInvalido(c.value));
+    if (campo) { error('El importe tiene que ser un número. Si no lo sabés, dejalo vacío.'); campo.focus(); }
+    return !!campo;
+  }
+
   async function adjuntar(b) {
     const item = sel, dup = duplicada();
     if (!dup) return alertas();
+    if (importeMal(t => { $('#n-error').textContent = t; })) return;
     guardando = true; b.disabled = $('#n-guardar').disabled = true; b.textContent = 'Subiendo…';
     try {
       const r = await App.api.llamar('adjuntarPdf', { id: dup.id, pdf_base64: await u.base64(item.archivo), datos: { ...leerForm(), conductor_confianza: item.datos.confianzaIA } });
@@ -688,6 +704,7 @@
     const x = leerForm(), error = t => { $('#n-error').textContent = t; };
     x.patente = u.patente(x.patente);
     if (!x.patente) { error('Completá la patente.'); return $('#n-patente').focus(); }
+    if (importeMal(error)) return;
     const item = modo === 'ia' ? sel : null;
     const pdf = item ? item.archivo : $('#n-pdf').files[0];
     if (pdf && u.pdfInvalido(pdf)) return error(u.pdfInvalido(pdf));

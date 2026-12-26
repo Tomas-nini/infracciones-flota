@@ -937,13 +937,13 @@ progress { width: 100%; margin-top: 8px; accent-color: var(--text-primary); }
   .brand__subtitle, .sync-time { display: none; }
   .topbar__actions { width: 100%; gap: 6px; } .topbar__actions .btn { padding: 0 9px; flex: 1; }
   .kpi-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .kpi-card { padding: 14px; } .kpi-card__value { font-size: 19px; }
-  .toolbar-filters { grid-template-columns: 1fr 1fr; } .table-toolbar { padding: 12px; }
+  .toolbar-filters { grid-template-columns: 1fr 1fr; } #f-municipio, #f-pago { grid-column: 1 / -1; } .toolbar-filters .select { padding: 0 6px; } .table-toolbar { padding: 12px; }
   .resumen { padding: 8px 14px; }
   #lista .data-table:not(.t-unidades), #lista .data-table:not(.t-unidades) tbody { display: block; } #lista .data-table:not(.t-unidades) thead { display: none; }
-  .grupo, .data-table .grupo th { display: block; }
+  .grupo, .data-table .grupo th { display: block; } .data-table .grupo th { padding: 9px 14px; }
   tr[data-id] { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 13px 14px; border-bottom: 1px solid var(--bg-subtle); }
   .data-table tr[data-id] td { padding: 0; border: 0; }
-  .c-vence { order: 1; } .c-vence .abrir { display: inline; margin-right: 8px; } .c-monto { order: 2; } .c-pat { order: 3; } .c-pat small { display: inline !important; margin-left: 8px; } .c-estado { order: 4; text-align: right; } .c-motivo { order: 5; grid-column: 1 / -1; } .c-acta { order: 6; } .c-cond { display: none; }
+  .c-vence { order: 1; } .c-vence .abrir { display: inline; margin-right: 8px; } .c-monto { order: 2; } .c-pat { order: 3; } .c-pat small { display: inline !important; margin-left: 8px; } .c-estado { order: 4; text-align: right; } .c-motivo { order: 5; grid-column: 1 / -1; } .c-acta { order: 6; } .c-cond { order: 7; grid-column: 1 / -1; }
   .n-cab { padding: 14px 16px; gap: 10px; } .n-cuerpo { padding: 16px 16px 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::after { transition: none !important; animation-duration: 2s !important; } }
@@ -959,3 +959,4 @@ progress { width: 100%; margin-top: 8px; accent-color: var(--text-primary); }
   .portals-grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82%; overflow-x: auto; scroll-snap-type: x proximity; padding: 1px 1px 8px; }
   .portal-card { scroll-snap-align: start; }
 }
+@media (max-width: 360px) { .kpi-card { min-width: 0; } .kpi-card__value { font-size: 16px; } .data-table .grupo em { display: block; margin-left: 0; } }

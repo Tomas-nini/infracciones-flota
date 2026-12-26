@@ -13,7 +13,7 @@ El repositorio es público: acá va solo código. Patentes, actas, importes y cl
 - **Por pagar** muestra las actas que no vencieron, de la más próxima a la más lejana. Las demás están en **Vencidas**, **Sin vencimiento** y **Completas y pagadas** (incluye las anuladas).
 - **Localidades y portales** muestra una tarjeta por portal con su deuda. Al tocarla se ven solo esas actas.
 - **Cargar PDF** lee el acta con IA. Si ya está cargada, no crea otra: le agrega el PDF y los datos que falten.
-- **Buscar repetidas** revisa todas las actas. Al unir dos, la que sale queda copiada en la hoja `REPETIDAS`.
+- **Buscar repetidas** revisa todas las actas. Al unir dos, la que sale queda copiada en la hoja `REPETIDAS`. Si una de las dos está completa, pagada o anulada, la unida queda en ese estado, con su importe y su vencimiento.
 - **Importar portales** carga `web/data/demo_data.json` de flota-multas. El programa también lo sube solo al terminar cada consulta.
 
 ## Reglas
