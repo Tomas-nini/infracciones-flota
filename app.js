@@ -588,7 +588,7 @@
         <button class="btn btn--primary" data-a="reintentar">Volver a leer</button>
         <button class="btn btn--secondary" data-a="completar">Completar a mano</button></div>`;
     }
-    if (sel.estado === 'guardada') return '<div class="estado-item"><h3>Infracción guardada</h3><p>Ya está en la planilla y el PDF en Drive.</p></div>';
+    if (sel.estado === 'guardada') return '<div class="estado-item"><h3>Infracción guardada</h3><p>Ya está en la planilla. Dejá el PDF en <b>Facturas\\1 - Por cruzar</b> de tu computadora y abrí <b>1 - Cargar PDF del mail</b> para ponerle el conductor.</p></div>';
     return '<div class="estado-item"><div class="girando"></div><p>Leyendo los datos del PDF…</p></div>';
   }
 
@@ -613,13 +613,12 @@
         ${c('motivo', 'Motivo', '', 'todo')}
         ${c('lugar', 'Lugar', '', 'todo')}
         <div class="todo"><label for="n-observaciones">Observaciones</label><textarea id="n-observaciones" class="input" name="observaciones" rows="2">${esc(x.observaciones ?? '')}</textarea></div>
-        ${item ? '' : '<div class="todo"><label for="n-pdf">PDF (opcional)</label><input id="n-pdf" type="file" accept="application/pdf,.pdf"></div>'}
       </div>
       <footer class="n-pie"><p id="n-error" class="error" role="alert"></p>
         <button class="btn btn--primary" id="n-guardar">Guardar infracción</button></footer></form>`;
   }
 
-  /* Una repetida no se guarda otra vez: se le agrega el PDF a la que ya está. */
+  /* Una repetida no se guarda otra vez. */
   function duplicada() {
     const x = { patente: u.patente($('#n-patente').value), numero_acta: $('#n-numero_acta').value, municipio: $('#n-municipio').value };
     return App.datos.infracciones.find(i => u.mismaActa(i, x)) || null;
@@ -627,11 +626,7 @@
   function alertas(dup = duplicada()) {
     const p = u.patente($('#n-patente').value), l = [];
     if (dup) {
-      const fila = App.datos.infracciones.find(i => i.id === dup.id);
-      const falta = modo === 'ia' && sel && fila && !fila.pdf_drive_id;
-      l.push(`<b>Esta acta ya está cargada.</b> Es la ${esc(dup.numero_acta)} de ${esc(dup.patente)} (${esc(dup.estado)}). ${falta
-        ? 'No se crea otra: se le agrega este PDF y los datos que le falten. <button type="button" class="btn btn--secondary" data-a="adjuntar">Agregar a la existente</button>'
-        : 'No se crea otra.'} <button type="button" class="btn btn--secondary" data-ver="${esc(dup.id)}">Ver la que ya está</button>`);
+      l.push(`<b>Esta acta ya está cargada.</b> Es la ${esc(dup.numero_acta)} de ${esc(dup.patente)} (${esc(dup.estado)}). No se crea otra. <button type="button" class="btn btn--secondary" data-ver="${esc(dup.id)}">Ver la que ya está</button>`);
     }
     if (p && !u.patenteValida(p)) l.push('La patente no tiene formato AAA123 ni AA123BB.');
     else if (p && !App.datos.flota.some(f => f.patente === p)) l.push('Esta patente no está en la hoja FLOTA.');
@@ -693,32 +688,12 @@
     return !!campo;
   }
 
-  async function adjuntar(b) {
-    const item = sel, dup = duplicada();
-    if (!dup) return alertas();
-    if (importeMal(t => { $('#n-error').textContent = t; })) return;
-    guardando = true; b.disabled = $('#n-guardar').disabled = true; b.textContent = 'Subiendo…';
-    try {
-      const r = await App.api.llamar('adjuntarPdf', { id: dup.id, pdf_base64: await u.base64(item.archivo), datos: { ...leerForm(), conductor_confianza: item.datos.confianzaIA } });
-      guardando = false;
-      App.reemplazar(r);
-      u.toast('PDF agregado a la que ya estaba', 'bien');
-      siguiente(item);
-    } catch (e) {
-      guardando = false;
-      alertas();
-      $('#n-error').textContent = 'No se subió el PDF: ' + e.message;
-    }
-  }
-
   async function guardar(b) {
     const x = leerForm(), error = t => { $('#n-error').textContent = t; };
     x.patente = u.patente(x.patente);
     if (!x.patente) { error('Completá la patente.'); return $('#n-patente').focus(); }
     if (importeMal(error)) return;
     const item = modo === 'ia' ? sel : null;
-    const pdf = item ? item.archivo : $('#n-pdf').files[0];
-    if (pdf && u.pdfInvalido(pdf)) return error(u.pdfInvalido(pdf));
     const previo = item?.datos;
     const infraccion = {
       ...x, id: item ? item.id : manualId, estado: 'Pendiente',
@@ -728,10 +703,10 @@
     };
     guardando = true; b.disabled = true; b.textContent = 'Guardando…'; error('');
     try {
-      const r = await App.api.llamar('crear', { infraccion, pdf_base64: pdf ? await u.base64(pdf) : '' });
+      const r = await App.api.llamar('crear', { infraccion });
       guardando = false;
       App.reemplazar(r);
-      u.toast('Infracción guardada', 'bien');
+      u.toast('Infracción guardada. El PDF no se sube a Drive hasta el paso 3', 'bien');
       if (item) {
         siguiente(item);
       } else { modo = 'ia'; cerrar(); }
@@ -751,7 +726,6 @@
       if (b.dataset.modo && b.dataset.modo !== modo) { conservar(); modo = b.dataset.modo; render(); }
       if (b.dataset.item) { conservar(); sel = items.find(i => i.id === b.dataset.item); render(); }
       if (b.dataset.a === 'cerrar') cerrar();
-      if (b.dataset.a === 'adjuntar') adjuntar(b);
       if (b.dataset.ver) { const id = b.dataset.ver; cerrar(); if (!el.open) App.detalle.abrir(id); }
       if (b.dataset.a === 'reintentar') { sel.estado = 'espera'; render(); procesar(); }
       if (b.dataset.a === 'completar') { sel.estado = 'lista'; sel.aMano = true; sel.datos = {}; render(); }

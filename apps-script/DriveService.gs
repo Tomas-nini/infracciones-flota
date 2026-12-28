@@ -21,8 +21,8 @@ function carpetaDe_(vencimiento) {
   return raiz.createFolder(nombre);
 }
 
-function guardarPdf_(fila, base64) {
-  var nombre = [
+function guardarPdf_(fila, base64, nombrePedido) {
+  var nombre = /\.pdf$/i.test(nombrePedido || '') ? texto_(nombrePedido) : [
     fila.fecha_infraccion || 'SIN-FECHA',
     fila.patente || 'SIN-PATENTE',
     paraArchivo_(fila.municipio) || 'SIN-MUNICIPIO',
@@ -30,6 +30,15 @@ function guardarPdf_(fila, base64) {
   ].join('_') + '.pdf';
   var blob = Utilities.newBlob(Utilities.base64Decode(base64), 'application/pdf', nombre);
   return carpetaDe_(fila.fecha_vencimiento).createFile(blob);
+}
+
+/** El PDF nuevo ya está adjunto: si el anterior no se puede sacar, el acta igual queda bien. */
+function aPapelera_(id) {
+  try {
+    DriveApp.getFileById(id).setTrashed(true);
+  } catch (err) {
+    console.error('No se pudo mandar a la papelera el PDF ' + id + ': ' + err);
+  }
 }
 
 /** Si cambió el vencimiento, el PDF pasa a la carpeta de su mes. Si Drive falla, el cambio de datos igual queda. */
@@ -66,41 +75,45 @@ function momentoDePdf_(nombre) {
 
 /**
  * Busca en la carpeta de Drive las facturas que se subieron a mano y las adjunta a su acta.
- * No cambia la factura de una acta que ya tiene la suya, salvo que ese archivo ya no esté.
+ * No cambia la factura de una acta que ya tiene la suya, salvo que ese archivo ya no esté o que el nuevo
+ * tenga el conductor y el anterior no. No borra ninguna: la que se reemplaza queda en Drive.
  * Reconoce la factura por el número de acta del nombre o, si no lo trae, por patente, fecha y hora cuando hay una sola posible.
  */
-function accionVincular_() {
+function accionVincular_(d) {
   var idRaiz = prop_('ROOT_FOLDER_ID');
-  if (!idRaiz) return { vinculadas: 0 };
+  if (!idRaiz) return { vinculadas: 0, nombres: [] };
   var pdfs = [], carpetas = [DriveApp.getFolderById(idRaiz)];
   while (carpetas.length) {
     var c = carpetas.pop(), sub = c.getFolders(), it = c.getFilesByType(MimeType.PDF);
     while (sub.hasNext()) carpetas.push(sub.next());
     while (it.hasNext()) {
       var a = it.next();
-      pdfs.push({ id: a.getId(), clave: claveDePdf_(a.getName()), momento: momentoDePdf_(a.getName()) });
+      pdfs.push({ id: a.getId(), clave: claveDePdf_(a.getName()), momento: momentoDePdf_(a.getName()), nombre: a.getName() });
     }
   }
   return conBloqueo_(function () {
     var filas = leer_('INFRACCIONES').filter(function (f) { return f.id; });
-    var existe = {}, usado = {}, porClave = {}, porMomento = {}, actasEn = {}, cambios = [];
-    pdfs.forEach(function (p) { existe[p.id] = true; });
+    var marcado = {}, existe = {}, usado = {}, porClave = {}, porMomento = {}, actasEn = {}, cambios = [];
+    pdfs.forEach(function (p) { existe[p.id] = true; marcado[p.id] = !!p.momento; });
     filas.forEach(function (f) { if (existe[f.pdf_drive_id]) usado[f.pdf_drive_id] = true; });
     function momento(f) { return f.fecha_infraccion && f.hora_infraccion ? f.patente + '|' + f.fecha_infraccion + '|' + f.hora_infraccion : ''; }
     filas.forEach(function (f) { var m = momento(f); if (m) actasEn[m] = (actasEn[m] || 0) + 1; });
     pdfs.forEach(function (p) {
       if (usado[p.id]) return;
-      if (p.clave) porClave[p.clave] = p;
+      if (p.clave) { if (!porClave[p.clave] || p.momento) porClave[p.clave] = p; }
       else if (p.momento) (porMomento[p.momento] = porMomento[p.momento] || []).push(p);
     });
     filas.forEach(function (f) {
-      if (existe[f.pdf_drive_id]) return;
       var p = clavesDe_(f).map(function (k) { return porClave[k + '|' + f.patente]; }).filter(Boolean)[0];
+      if (existe[f.pdf_drive_id] && !(p && marcado[p.id] && !marcado[f.pdf_drive_id])) return;
       var m = momento(f);
       if (!p && actasEn[m] === 1 && (porMomento[m] || []).length === 1) p = porMomento[m][0];
       if (p) cambios.push({ fila: f, cambios: { pdf_drive_id: p.id, pdf_url: 'https://drive.google.com/file/d/' + p.id + '/view' } });
     });
     escribir_('INFRACCIONES', cambios);
-    return { vinculadas: cambios.length, pdf: pdfs.length, adjuntos: Object.keys(usado).length + cambios.length };
+    return {
+      vinculadas: cambios.length, pdf: pdfs.length,
+      nombres: d.nombres ? pdfs.map(function (p) { return p.nombre; }) : undefined
+    };
   });
 }

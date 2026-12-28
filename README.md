@@ -11,9 +11,9 @@ El repositorio es público: acá va solo código. Patentes, actas, importes y cl
 
 ## Uso
 - **Por pagar** muestra las actas que no vencieron, de la más próxima a la más lejana. Las demás están en **Vencidas**, **Sin vencimiento** y **Completas y pagadas** (incluye las anuladas).
-- **Facturas:** en **Por pagar**, cada acta dice **Ver factura** o **Sin factura**. El relevamiento baja la factura de las actas por vencer a una carpeta de la computadora y no la sube. Cuando se sube a mano a la carpeta de Drive, `vincular` la adjunta a su acta al abrir el panel o al tocar **Actualizar**: la reconoce por la patente y por el número de acta, que tiene que estar al final del nombre del archivo.
+- **Facturas:** en **Por pagar**, cada acta dice **Ver factura** o **Sin factura**. Las facturas llegan a Drive una sola vez, cuando ya tienen el nombre del conductor: las sube el programa de la computadora (`adjuntarPdf`) o se arrastran a mano a la carpeta de Drive. En ese caso `vincular` las adjunta a su acta al abrir el panel o al tocar **Actualizar**: las reconoce por la patente y por el número de acta, que tiene que estar al final del nombre. Si el acta tenía el PDF sin el nombre, pasa a mostrar el que lo tiene.
 - **Localidades y portales** muestra una tarjeta por portal con su deuda. Al tocarla se ven solo esas actas.
-- **Cargar PDF** lee el acta con IA. Si ya está cargada, no crea otra: le agrega el PDF y los datos que falten.
+- **Cargar PDF** lee el acta con IA. Si ya está cargada, no crea otra. Guarda los datos y no sube el PDF a Drive.
 - **Buscar repetidas** revisa todas las actas. Al unir dos, la que sale queda copiada en la hoja `REPETIDAS`. Si una de las dos está completa, pagada o anulada, la unida queda en ese estado, con su importe y su vencimiento.
 - **Importar portales** carga `web/data/demo_data.json` de flota-multas. El programa también lo sube solo al terminar cada consulta.
 

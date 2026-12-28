@@ -197,16 +197,21 @@ function accionActualizar_(d) {
   });
 }
 
-/** Agrega el PDF a una infracción que ya estaba sin archivo y completa lo que le falte. */
+/**
+ * Agrega el PDF a una infracción que ya estaba y completa lo que le falte.
+ * nombre: cómo se llama el archivo en Drive; si no viene, se arma con los datos del acta.
+ * reemplazar: si el acta ya tenía un PDF, el anterior va a la papelera de Drive.
+ */
 function accionAdjuntarPdf_(d) {
   validarPdf_(d.pdf_base64);
   return conBloqueo_(function () {
     var fila = buscar_(leer_('INFRACCIONES'), 'id', d.id);
     if (!fila) throw error_('NO_EXISTE', 'Esa infracción ya no está en la planilla.');
-    if (fila.pdf_drive_id) throw error_('DATOS', 'Esa infracción ya tiene un PDF.');
+    var anterior = fila.pdf_drive_id;
+    if (anterior && !d.reemplazar) throw error_('DATOS', 'Esa infracción ya tiene un PDF.');
     var cambios = faltantes_(fila, d.datos || {});
     Object.keys(cambios).forEach(function (c) { fila[c] = cambios[c]; });
-    var archivo = guardarPdf_(fila, d.pdf_base64);
+    var archivo = guardarPdf_(fila, d.pdf_base64, d.nombre);
     cambios.pdf_url = archivo.getUrl();
     cambios.pdf_drive_id = archivo.getId();
     try {
@@ -215,6 +220,7 @@ function accionAdjuntarPdf_(d) {
       archivo.setTrashed(true);
       throw err;
     }
+    if (anterior) aPapelera_(anterior);
     return publica_(buscar_(leer_('INFRACCIONES'), 'id', d.id));
   });
 }
