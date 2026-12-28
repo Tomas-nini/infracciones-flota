@@ -939,10 +939,20 @@
   }
   App.recargar = () => cargar();
 
+  /** Adjunta a su acta las facturas que se subieron a mano a la carpeta de Drive. */
+  async function vincular() {
+    try {
+      const { vinculadas: n } = await App.api.llamar('vincular');
+      if (!n) return;
+      u.toast(n === 1 ? 'Se adjuntó 1 factura de Drive' : `Se adjuntaron ${n} facturas de Drive`, 'bien');
+      await cargar(true);
+    } catch (e) { console.warn('No se buscaron facturas en Drive:', e.message); } // el panel sirve igual
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     App.panel.iniciar(); App.detalle.iniciar(); App.nueva.iniciar(); App.control.iniciar();
     $('#btn-nueva').addEventListener('click', App.nueva.abrir);
-    $('#btn-actualizar').addEventListener('click', () => cargar());
+    $('#btn-actualizar').addEventListener('click', () => cargar().then(vincular));
     $('#form-acceso').addEventListener('submit', async e => {
       e.preventDefault();
       const b = $('#form-acceso button');
@@ -952,7 +962,7 @@
       b.disabled = false;
       if (entro) $('#clave').value = '';
     });
-    if (App.api.clave.leer()) cargar(); else App.pedirClave();
+    if (App.api.clave.leer()) cargar().then(() => { if (entro) vincular(); }); else App.pedirClave();
     const refrescar = () => { if (entro && !document.hidden) cargar(true); };
     setInterval(refrescar, Math.max(30, App.config.REFRESCO_SEG) * 1000);
     document.addEventListener('visibilitychange', refrescar);

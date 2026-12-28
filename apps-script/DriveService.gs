@@ -50,3 +50,42 @@ function validarPdf_(base64) {
   if (base64.length > 20 * 1024 * 1024) throw error_('PDF', 'El PDF supera el máximo de 14 MB.');
 }
 
+
+/** "Provincia de Buenos Aires" y "Zárate" nombran la misma acta: alcanza con la patente y el número del final. */
+function claveDePdf_(nombre) {
+  var patente = String(nombre).toUpperCase().match(/(?:^|[^A-Z0-9])([A-Z]{2}\d{3}[A-Z]{2}|[A-Z]{3}\d{3})(?=[^A-Z0-9])/);
+  var acta = String(nombre).match(/(?:_| - )([A-Za-z0-9-]*\d[A-Za-z0-9-]*)(?: ?\(\d+\))?\.pdf$/i);
+  return patente && acta ? claveActa_(acta[1]) + '|' + patente[1] : '';
+}
+
+/**
+ * Busca en la carpeta de Drive las facturas que se subieron a mano y las adjunta a su acta.
+ * No cambia la factura de una acta que ya tiene la suya, salvo que ese archivo ya no esté.
+ */
+function accionVincular_() {
+  var idRaiz = prop_('ROOT_FOLDER_ID');
+  if (!idRaiz) return { vinculadas: 0 };
+  var pdfs = [], carpetas = [DriveApp.getFolderById(idRaiz)];
+  while (carpetas.length) {
+    var c = carpetas.pop(), sub = c.getFolders(), it = c.getFilesByType(MimeType.PDF);
+    while (sub.hasNext()) carpetas.push(sub.next());
+    while (it.hasNext()) {
+      var a = it.next();
+      pdfs.push({ id: a.getId(), clave: claveDePdf_(a.getName()), nombre: a.getName() });
+    }
+  }
+  return conBloqueo_(function () {
+    var filas = leer_('INFRACCIONES').filter(function (f) { return f.id; });
+    var existe = {}, usado = {}, porClave = {}, cambios = [];
+    pdfs.forEach(function (p) { existe[p.id] = true; });
+    filas.forEach(function (f) { if (existe[f.pdf_drive_id]) usado[f.pdf_drive_id] = true; });
+    pdfs.forEach(function (p) { if (p.clave && !usado[p.id]) porClave[p.clave] = p; });
+    filas.forEach(function (f) {
+      if (existe[f.pdf_drive_id]) return;
+      var p = clavesDe_(f).map(function (k) { return porClave[k + '|' + f.patente]; }).filter(Boolean)[0];
+      if (p) cambios.push({ fila: f, cambios: { pdf_drive_id: p.id, pdf_url: 'https://drive.google.com/file/d/' + p.id + '/view' } });
+    });
+    escribir_('INFRACCIONES', cambios);
+    return { vinculadas: cambios.length, pdf: pdfs.length, adjuntos: Object.keys(usado).length + cambios.length };
+  });
+}

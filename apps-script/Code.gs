@@ -38,7 +38,8 @@ function doPost(e) {
       sugerirConductor: accionSugerirConductor_,
       completar: accionCompletar_,
       importar: accionImportar_,
-      unir: accionUnir_
+      unir: accionUnir_,
+      vincular: accionVincular_
     };
     if (!Object.prototype.hasOwnProperty.call(acciones, pedido.accion)) {
       throw error_('ACCION_INVALIDA', 'Acción desconocida.');
