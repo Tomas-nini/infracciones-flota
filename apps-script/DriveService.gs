@@ -51,16 +51,23 @@ function validarPdf_(base64) {
 }
 
 
-/** "Provincia de Buenos Aires" y "Zárate" nombran la misma acta: alcanza con la patente y el número del final. */
+/** Patente y número de acta de una factura, según el final del nombre del archivo. */
 function claveDePdf_(nombre) {
   var patente = String(nombre).toUpperCase().match(/(?:^|[^A-Z0-9])([A-Z]{2}\d{3}[A-Z]{2}|[A-Z]{3}\d{3})(?=[^A-Z0-9])/);
-  var acta = String(nombre).match(/(?:_| - )([A-Za-z0-9-]*\d[A-Za-z0-9-]*)(?: ?\(\d+\))?\.pdf$/i);
+  var acta = String(nombre).match(/(?:_| - )(?:Causa )?([A-Za-z0-9-]*\d[A-Za-z0-9-]*)(?: ?\(\d+\))?\.pdf$/i);
   return patente && acta ? claveActa_(acta[1]) + '|' + patente[1] : '';
+}
+
+/** Las facturas marcadas antes del 28/12/2026 no traen el número: "2026-10-05 13-47-00 AH980HK - Conductor - ...". */
+function momentoDePdf_(nombre) {
+  var m = String(nombre).match(/^(\d{4}-\d\d-\d\d) (\d\d)-(\d\d)-\d\d ([A-Z0-9]{6,7}) - /);
+  return m ? m[4] + '|' + m[1] + '|' + m[2] + ':' + m[3] : '';
 }
 
 /**
  * Busca en la carpeta de Drive las facturas que se subieron a mano y las adjunta a su acta.
  * No cambia la factura de una acta que ya tiene la suya, salvo que ese archivo ya no esté.
+ * Reconoce la factura por el número de acta del nombre o, si no lo trae, por patente, fecha y hora cuando hay una sola posible.
  */
 function accionVincular_() {
   var idRaiz = prop_('ROOT_FOLDER_ID');
@@ -71,18 +78,26 @@ function accionVincular_() {
     while (sub.hasNext()) carpetas.push(sub.next());
     while (it.hasNext()) {
       var a = it.next();
-      pdfs.push({ id: a.getId(), clave: claveDePdf_(a.getName()), nombre: a.getName() });
+      pdfs.push({ id: a.getId(), clave: claveDePdf_(a.getName()), momento: momentoDePdf_(a.getName()) });
     }
   }
   return conBloqueo_(function () {
     var filas = leer_('INFRACCIONES').filter(function (f) { return f.id; });
-    var existe = {}, usado = {}, porClave = {}, cambios = [];
+    var existe = {}, usado = {}, porClave = {}, porMomento = {}, actasEn = {}, cambios = [];
     pdfs.forEach(function (p) { existe[p.id] = true; });
     filas.forEach(function (f) { if (existe[f.pdf_drive_id]) usado[f.pdf_drive_id] = true; });
-    pdfs.forEach(function (p) { if (p.clave && !usado[p.id]) porClave[p.clave] = p; });
+    function momento(f) { return f.fecha_infraccion && f.hora_infraccion ? f.patente + '|' + f.fecha_infraccion + '|' + f.hora_infraccion : ''; }
+    filas.forEach(function (f) { var m = momento(f); if (m) actasEn[m] = (actasEn[m] || 0) + 1; });
+    pdfs.forEach(function (p) {
+      if (usado[p.id]) return;
+      if (p.clave) porClave[p.clave] = p;
+      else if (p.momento) (porMomento[p.momento] = porMomento[p.momento] || []).push(p);
+    });
     filas.forEach(function (f) {
       if (existe[f.pdf_drive_id]) return;
       var p = clavesDe_(f).map(function (k) { return porClave[k + '|' + f.patente]; }).filter(Boolean)[0];
+      var m = momento(f);
+      if (!p && actasEn[m] === 1 && (porMomento[m] || []).length === 1) p = porMomento[m][0];
       if (p) cambios.push({ fila: f, cambios: { pdf_drive_id: p.id, pdf_url: 'https://drive.google.com/file/d/' + p.id + '/view' } });
     });
     escribir_('INFRACCIONES', cambios);
